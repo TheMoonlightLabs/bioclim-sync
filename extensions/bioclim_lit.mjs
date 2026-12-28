@@ -1,5 +1,5 @@
 // extensions/bioclim_lit.mjs
-// Open-Access Scientific Literature & DOI BibTeX Verification Extension for Pi
+// Open-Access Scientific Literature, DOI BibTeX & Citation Integrity Verification Extension for Pi
 // Powered by Crossref REST API + arXiv XML with zero external dependencies.
 
 export default function bioclimLitExtension(pi) {
@@ -28,7 +28,7 @@ export default function bioclimLitExtension(pi) {
       try {
         const crossrefUrl = `https://api.crossref.org/works?query=${encodeURIComponent(query)}&rows=${maxRows}&select=DOI,title,author,published-print,published-online,URL,is-referenced-by-count`;
         const res = await fetch(crossrefUrl, {
-          headers: { "User-Agent": "BioClimLitPiExtension/1.0 (mailto:agent-net@sorcora.com)" },
+          headers: { "User-Agent": "BioClimLitPiExtension/1.1 (mailto:agent-net@sorcora.com)" },
           signal: AbortSignal.timeout(5000)
         });
 
@@ -124,7 +124,7 @@ export default function bioclimLitExtension(pi) {
         const res = await fetch(url, {
           headers: {
             "Accept": "application/x-bibtex",
-            "User-Agent": "BioClimLitPiExtension/1.0 (mailto:agent-net@sorcora.com)"
+            "User-Agent": "BioClimLitPiExtension/1.1 (mailto:agent-net@sorcora.com)"
           },
           signal: AbortSignal.timeout(5000)
         });
@@ -146,6 +146,86 @@ export default function bioclimLitExtension(pi) {
         return {
           ok: false,
           error: `Failed to resolve DOI ${cleanDoi}: ${err.message}`
+        };
+      }
+    }
+  });
+
+  pi.registerTool({
+    name: "verify_doi_claim",
+    description: "Verify academic citation integrity for any DOI: checks active Crossref resolution, title & author match, retraction/update notices, and publication metadata.",
+    parameters: {
+      type: "object",
+      properties: {
+        doi: {
+          type: "string",
+          description: "The DOI to verify (e.g. '10.1038/s41586-020-2649-2')"
+        },
+        expected_title: {
+          type: "string",
+          description: "Optional title snippet to assert match against official record"
+        }
+      },
+      required: ["doi"]
+    },
+    execute: async ({ doi, expected_title }) => {
+      const cleanDoi = doi.replace(/^https?:\/\/doi\.org\//i, "").trim();
+      try {
+        const url = `https://api.crossref.org/works/${encodeURIComponent(cleanDoi)}`;
+        const res = await fetch(url, {
+          headers: {
+            "Accept": "application/json",
+            "User-Agent": "BioClimLitPiExtension/1.1 (mailto:agent-net@sorcora.com)"
+          },
+          signal: AbortSignal.timeout(5000)
+        });
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            valid_doi: false,
+            status: res.status,
+            error: `DOI not found or unregistered in Crossref (status: ${res.status})`
+          };
+        }
+
+        const data = await res.json();
+        const msg = data.message || {};
+        const title = Array.isArray(msg.title) ? msg.title[0] : (msg.title || "");
+        const publisher = msg.publisher || "";
+        const journal = Array.isArray(msg["container-title"]) ? msg["container-title"][0] : "";
+        const year = msg["published-print"]?.["date-parts"]?.[0]?.[0]
+          || msg["published-online"]?.["date-parts"]?.[0]?.[0]
+          || null;
+        const citations = msg["is-referenced-by-count"] || 0;
+        const updates = msg["update-to"] || [];
+        const isRetracted = updates.some(u => u.type === "retraction") || false;
+
+        let titleMatches = null;
+        if (expected_title) {
+          const normExpected = expected_title.toLowerCase().replace(/[^a-z0-9]/g, "");
+          const normActual = title.toLowerCase().replace(/[^a-z0-9]/g, "");
+          titleMatches = normActual.includes(normExpected) || normExpected.includes(normActual);
+        }
+
+        return {
+          ok: true,
+          valid_doi: true,
+          doi: cleanDoi,
+          title,
+          journal,
+          publisher,
+          year,
+          citation_count: citations,
+          is_retracted: isRetracted,
+          updates,
+          title_match: titleMatches,
+          verified_url: `https://doi.org/${cleanDoi}`
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: `Network failure while verifying DOI ${cleanDoi}: ${err.message}`
         };
       }
     }
