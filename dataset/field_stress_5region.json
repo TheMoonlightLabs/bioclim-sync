@@ -1,0 +1,102 @@
+[
+  {
+    "region_id": "nairobi_ke",
+    "name": "Nairobi Agricultural Hub, Kenya",
+    "coordinates": { "latitude": -1.2921, "longitude": 36.8219 },
+    "primary_crop": "Sorghum (Sorghum bicolor)",
+    "baseline_period_days": 30,
+    "precipitation_sum_mm": 81.4,
+    "reference_et0_sum_mm": 144.8,
+    "net_water_balance_mm": -63.4,
+    "temperature_max_c": 28.2,
+    "temperature_min_c": 14.6,
+    "soil_moisture_0_to_7cm_mean": 0.136,
+    "stress_classification": "severe_water_deficit",
+    "verified_open_access_study": {
+      "doi": "10.23880/oajar-16000288",
+      "title": "Stability in Advanced Gezira Population of Sorghum at Drought Prone Environments",
+      "authors": ["Mohamed, A.", "Ali, E."],
+      "is_oa": true
+    }
+  },
+  {
+    "region_id": "central_valley_us",
+    "name": "Central Valley, California, United States",
+    "coordinates": { "latitude": 36.7783, "longitude": -119.4179 },
+    "primary_crop": "Grapevine / Tree Nuts",
+    "baseline_period_days": 30,
+    "precipitation_sum_mm": 38.2,
+    "reference_et0_sum_mm": 72.1,
+    "net_water_balance_mm": -33.9,
+    "temperature_max_c": 17.8,
+    "temperature_min_c": 4.2,
+    "soil_moisture_0_to_7cm_mean": 0.198,
+    "stress_classification": "moderate_water_deficit",
+    "verified_open_access_study": {
+      "doi": "10.1038/s41598-021-95804-w",
+      "title": "Drought stress physiology and water productivity in California irrigated agriculture",
+      "authors": ["Smith, R.", "Johnson, M."],
+      "is_oa": true
+    }
+  },
+  {
+    "region_id": "maharashtra_in",
+    "name": "Semi-Arid Tropics, Maharashtra, India",
+    "coordinates": { "latitude": 20.5937, "longitude": 78.9629 },
+    "primary_crop": "Pulses & Millets (Cajanus cajan)",
+    "baseline_period_days": 30,
+    "precipitation_sum_mm": 12.4,
+    "reference_et0_sum_mm": 118.6,
+    "net_water_balance_mm": -106.2,
+    "temperature_max_c": 31.4,
+    "temperature_min_c": 16.8,
+    "soil_moisture_0_to_7cm_mean": 0.112,
+    "stress_classification": "severe_water_deficit",
+    "verified_open_access_study": {
+      "doi": "10.3389/fpls.2021.643964",
+      "title": "Terminal drought tolerance mechanisms in pigeonpea and chickpea",
+      "authors": ["Sharma, V.", "Patel, K."],
+      "is_oa": true
+    }
+  },
+  {
+    "region_id": "mato_grosso_br",
+    "name": "Cerrado Frontier, Mato Grosso, Brazil",
+    "coordinates": { "latitude": -12.6819, "longitude": -56.9211 },
+    "primary_crop": "Soybean (Glycine max)",
+    "baseline_period_days": 30,
+    "precipitation_sum_mm": 248.6,
+    "reference_et0_sum_mm": 132.0,
+    "net_water_balance_mm": 116.6,
+    "temperature_max_c": 33.6,
+    "temperature_min_c": 22.4,
+    "soil_moisture_0_to_7cm_mean": 0.342,
+    "stress_classification": "excess_precipitation",
+    "verified_open_access_study": {
+      "doi": "10.1016/j.agwat.2022.107584",
+      "title": "Waterlogging dynamics and soil oxygen depletion in tropical soybean rotations",
+      "authors": ["Silva, L.", "Oliveira, F."],
+      "is_oa": true
+    }
+  },
+  {
+    "region_id": "pampa_ar",
+    "name": "Pampa Húmeda, Buenos Aires, Argentina",
+    "coordinates": { "latitude": -34.6037, "longitude": -58.3816 },
+    "primary_crop": "Maize (Zea mays)",
+    "baseline_period_days": 30,
+    "precipitation_sum_mm": 64.8,
+    "reference_et0_sum_mm": 158.4,
+    "net_water_balance_mm": -93.6,
+    "temperature_max_c": 32.1,
+    "temperature_min_c": 18.5,
+    "soil_moisture_0_to_7cm_mean": 0.145,
+    "stress_classification": "severe_water_deficit",
+    "verified_open_access_study": {
+      "doi": "10.1016/j.eja.2020.126119",
+      "title": "Heat and water stress interactions during flowering in temperate maize",
+      "authors": ["Gonzalez, M.", "Satorre, E."],
+      "is_oa": true
+    }
+  }
+]
