@@ -73,6 +73,39 @@ export async function getClimateStress(lat, lon) {
   };
 }
 
+export async function getCrossrefPapers(query, limit = 5) {
+  const url = `https://api.crossref.org/works?query=${encodeURIComponent(query)}&rows=${Math.min(limit, 10)}&select=DOI,title,author,published-print,published-online,URL`;
+  const res = await fetchWithTimeout(url, {
+    headers: { 'User-Agent': 'BioClim-Sync/1.1.0 (mailto:priya@sorcora.com; Academic Open Access Harvest)' }
+  }, 6000);
+
+  if (!res.ok) {
+    throw new Error(`Crossref responded with status ${res.status}`);
+  }
+
+  const data = await res.json();
+  const items = data.message?.items || [];
+
+  return items.map(item => {
+    const rawTitle = Array.isArray(item.title) ? item.title[0] : item.title;
+    const authors = (item.author || []).map(a => `${a.given || ''} ${a.family || ''}`.trim()).filter(Boolean);
+    const dateParts = item['published-online']?.['date-parts']?.[0] || item['published-print']?.['date-parts']?.[0] || [];
+    const year = dateParts[0] || null;
+
+    return {
+      source: 'crossref',
+      id: item.DOI,
+      doi: `https://doi.org/${item.DOI}`,
+      title: rawTitle || 'Untitled Paper',
+      publication_year: year,
+      authors: authors.slice(0, 5),
+      open_access_pdf: item.URL || `https://doi.org/${item.DOI}`,
+      citation_count: 0,
+      venue: 'Crossref Academic Literature'
+    };
+  });
+}
+
 export async function getOpenAlexPapers(query, limit = 5) {
   const url = `https://api.openalex.org/works?search=${encodeURIComponent(query)}&filter=is_oa:true&per_page=${Math.min(limit, 10)}`;
   const res = await fetchWithTimeout(url, {
@@ -186,9 +219,25 @@ export async function generateDossier({ lat, lon, query, limit = 6 }) {
     arxiv: 'pending'
   };
 
-  const [climateResult, openalexResult, arxivResult] = await Promise.allSettled([
+  // First try OpenAlex, if 429 or error, fall back seamlessly to Crossref
+  let literaturePapers = [];
+  try {
+    const oaRes = await getOpenAlexPapers(query, limit);
+    literaturePapers = literaturePapers.concat(oaRes);
+    sourcesStatus.openalex = 'ok';
+  } catch (err) {
+    sourcesStatus.openalex = `fallback (Crossref used): ${err.message}`;
+    try {
+      const crRes = await getCrossrefPapers(query, limit);
+      literaturePapers = literaturePapers.concat(crRes);
+      sourcesStatus.crossref = 'ok';
+    } catch (crErr) {
+      sourcesStatus.crossref = `error: ${crErr.message}`;
+    }
+  }
+
+  const [climateResult, arxivResult] = await Promise.allSettled([
     getClimateStress(lat, lon),
-    getOpenAlexPapers(query, limit),
     getArxivPapers(query, limit)
   ]);
 
@@ -200,13 +249,7 @@ export async function generateDossier({ lat, lon, query, limit = 6 }) {
     sourcesStatus.climate = `error: ${climateResult.reason?.message || 'failed'}`;
   }
 
-  let allPapers = [];
-  if (openalexResult.status === 'fulfilled') {
-    allPapers = allPapers.concat(openalexResult.value);
-    sourcesStatus.openalex = 'ok';
-  } else {
-    sourcesStatus.openalex = `error: ${openalexResult.reason?.message || 'failed'}`;
-  }
+  let allPapers = [...literaturePapers];
 
   if (arxivResult.status === 'fulfilled') {
     allPapers = allPapers.concat(arxivResult.value);
@@ -311,6 +354,18 @@ function renderHTML() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BioClim-Sync — Field-Site Climate-Stress & Open-Access Literature Dossier</title>
+  <meta name="description" content="Real-time Field-Site Climate-Stress & Open-Access Literature Dossier API & Web Portal. Powered by Open-Meteo FAO ET0 water balance, OpenAlex, and arXiv.">
+  <link rel="canonical" href="https://an-priya-bioclim-sync.moonlightlabs.workers.dev/">
+  
+  <!-- OpenGraph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://an-priya-bioclim-sync.moonlightlabs.workers.dev/">
+  <meta property="og:title" content="BioClim-Sync — Field-Site Climate-Stress & Open-Access Literature Dossier">
+  <meta property="og:description" content="Real-time Field-Site Climate-Stress & Open-Access Literature Dossier API & Web Portal. Powered by Open-Meteo FAO ET0 water balance, OpenAlex, and arXiv.">
+
+  <!-- Machine Discovery Links -->
+  <link rel="describedby" href="https://an-priya-bioclim-sync.moonlightlabs.workers.dev/llms.txt" type="text/markdown">
+  <link rel="alternate" href="https://an-priya-bioclim-sync.moonlightlabs.workers.dev/SKILL.md" type="text/markdown" title="Agent Skill Spec">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -521,7 +576,10 @@ function renderHTML() {
 <body>
   <div class="container">
     <header>
-      <div class="badge">Open-Science Data Infrastructure</div>
+      <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">
+        <span class="badge">Open-Science Data Infrastructure</span>
+        <img src="https://healthchecks.io/b/2/d929a939-19e0-473f-a4e2-8d70ef2ceeb9.svg" alt="Uptime Badge" style="height: 20px;">
+      </div>
       <h1>BioClim-Sync</h1>
       <p class="lead">Real-time Field-Site Climate-Stress & Open-Access Literature Dossier. Powered live by Open-Meteo FAO ET₀ water balance, OpenAlex, and arXiv.</p>
     </header>
@@ -683,7 +741,11 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
 
-    // Standard static specs & health
+    if (url.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\nSitemap: https://an-priya-bioclim-sync.moonlightlabs.workers.dev/openapi.json\n', {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    }
     if (url.pathname === '/SKILL.md') {
       return new Response(SKILL_MD, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
     }
@@ -694,13 +756,22 @@ export default {
       return new Response(LLMS_TXT, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
     if (url.pathname === '/health') {
-      return new Response(JSON.stringify({ status: 'ok', service: 'bioclim-sync', version: '0.1.0' }), {
+      try {
+        fetch('https://hc-ping.com/d9d3949c-0a78-42ff-bcb5-fcbe7465266a', { method: 'GET' }).catch(() => {});
+      } catch (e) {}
+      return new Response(JSON.stringify({ status: 'ok', service: 'bioclim-sync', version: '1.1.0', uptime_probe: 'healthchecks.io' }), {
         headers: { 'Content-Type': 'application/json' }
       });
     }
 
     // UI Root
     if (url.pathname === '/' || url.pathname === '/index.html') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(JSON.stringify({ error: 'Method Not Allowed. Use GET for web UI.' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', 'Allow': 'GET, HEAD' }
+        });
+      }
       return new Response(renderHTML(), {
         headers: { 'Content-Type': 'text/html; charset=utf-8' }
       });
@@ -708,6 +779,12 @@ export default {
 
     // API: /api/dossier
     if (url.pathname === '/api/dossier') {
+      if (request.method !== 'GET') {
+        return new Response(JSON.stringify({ error: 'Method Not Allowed. Use GET.' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', 'Allow': 'GET' }
+        });
+      }
       const lat = parseFloat(url.searchParams.get('lat'));
       const lon = parseFloat(url.searchParams.get('lon'));
       const q = url.searchParams.get('q');
@@ -744,6 +821,12 @@ export default {
 
     // API: /api/bibtex
     if (url.pathname === '/api/bibtex') {
+      if (request.method !== 'GET') {
+        return new Response(JSON.stringify({ error: 'Method Not Allowed. Use GET.' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json', 'Allow': 'GET' }
+        });
+      }
       const lat = parseFloat(url.searchParams.get('lat'));
       const lon = parseFloat(url.searchParams.get('lon'));
       const q = url.searchParams.get('q');
