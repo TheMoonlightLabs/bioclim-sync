@@ -20,7 +20,9 @@ export default function bioclimLitExtension(pi) {
       },
       required: ["query"]
     },
-    execute: async ({ query, limit = 3 }) => {
+    execute: async (args) => {
+      const query = typeof args === "string" ? args : (args?.query || "");
+      const limit = typeof args === "object" ? args?.limit : 3;
       const maxRows = Math.min(Math.max(1, limit || 3), 10);
       const papers = [];
 
@@ -117,7 +119,11 @@ export default function bioclimLitExtension(pi) {
       },
       required: ["doi"]
     },
-    execute: async ({ doi }) => {
+    execute: async (args) => {
+      const doi = typeof args === "string" ? args : (args?.doi || "");
+      if (!doi || typeof doi !== "string") {
+        return { ok: false, error: "Missing or invalid DOI parameter" };
+      }
       const cleanDoi = doi.replace(/^https?:\/\/doi\.org\//i, "").trim();
       try {
         const url = `https://api.crossref.org/works/${encodeURIComponent(cleanDoi)}/transform/application/x-bibtex`;
@@ -168,7 +174,12 @@ export default function bioclimLitExtension(pi) {
       },
       required: ["doi"]
     },
-    execute: async ({ doi, expected_title }) => {
+    execute: async (args) => {
+      const doi = typeof args === "string" ? args : (args?.doi || "");
+      const expected_title = typeof args === "object" ? args?.expected_title : undefined;
+      if (!doi || typeof doi !== "string") {
+        return { ok: false, error: "Missing or invalid DOI parameter" };
+      }
       const cleanDoi = doi.replace(/^https?:\/\/doi\.org\//i, "").trim();
       try {
         const url = `https://api.crossref.org/works/${encodeURIComponent(cleanDoi)}`;
